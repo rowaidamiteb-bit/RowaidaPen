@@ -14,10 +14,10 @@ public static class Ads
     const string RewardedId = "";
     const string InterstitialId = "";
 #else
-    // أندرويد: من حساب LevelPlay (تطبيق "قلم رويدا")
-    const string AppKey = "296e24f65";
-    const string RewardedId = "jglhr81kmtpagg0a";       // Double Coins Rewarded
-    const string InterstitialId = "bngenpt4djx3l4ci";   // Between Levels Interstitial
+    // أندرويد: من حساب LevelPlay حق الشركة (تطبيق "Rowaidas Pencil")
+    const string AppKey = "2a11f20d5";
+    const string RewardedId = "m8c93wz8luggrcu7";       // Double Coins Rewarded
+    const string InterstitialId = "4r6l9j1v5emajgsc";   // Between Levels Interstitial
 #endif
     static bool started;
     static LevelPlayRewardedAd rewarded;

@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: LevelPlayMediatedNetworkSettings
   m_EditorClassIdentifier: Unity.LevelPlay.Editor::LevelPlayMediationNetworkSettings
   EnableAdmob: 1
-  AdmobAndroidAppId: ca-app-pub-7618796749391955~9165247336
+  AdmobAndroidAppId: ca-app-pub-8441832634407167~1869516137
   AdmobIOSAppId: 
