@@ -12,7 +12,16 @@ public class SplashLogos : MonoBehaviour, IPointerDownHandler
     public static bool Skip;   // أداة التصوير بالمحرر تتخطاها
     static readonly Color Back = new Color(9f / 255f, 9f / 255f, 10f / 255f);
 
+    // كلمة فوق الشعار حسب اسم الملف (الناشر ثم المطور)
+    static string CaptionFor(string file)
+    {
+        if (file.Contains("shafra")) return "Published By";
+        if (file.Contains("noverge")) return "Developed By";
+        return "";
+    }
+
     Image logo;
+    Text caption;
     CanvasGroup all, logoGroup;
     bool tapped;
 
@@ -52,8 +61,19 @@ public class SplashLogos : MonoBehaviour, IPointerDownHandler
         imgRt.anchorMax = Vector2.one;
         imgRt.offsetMin = imgRt.offsetMax = Vector2.zero;
 
+        var cap = new GameObject("Caption", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        cap.transform.SetParent(holder, false);
+        cap.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        cap.fontSize = 46;
+        cap.alignment = TextAnchor.MiddleCenter;
+        cap.color = new Color(0.78f, 0.78f, 0.8f);
+        cap.raycastTarget = false;
+        cap.horizontalOverflow = HorizontalWrapMode.Overflow;
+        cap.rectTransform.sizeDelta = new Vector2(1000f, 80f);
+
         var s = bg.gameObject.AddComponent<SplashLogos>();
         s.logo = img;
+        s.caption = cap;
         s.all = go.GetComponent<CanvasGroup>();
         s.logoGroup = holder.GetComponent<CanvasGroup>();
         s.StartCoroutine(s.Run(sprites, done));
@@ -64,6 +84,14 @@ public class SplashLogos : MonoBehaviour, IPointerDownHandler
         foreach (Sprite sp in sprites)
         {
             logo.sprite = sp;
+            // الشعار العريض (نوفيرج) أصغر شوي، والكلمة فوق حافة الشعار
+            float aspect = sp.rect.width / sp.rect.height;
+            float w = aspect > 1.5f ? 820f : 760f;
+            float h = Mathf.Min(w / aspect, 1000f);
+            logo.rectTransform.anchorMin = logo.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            logo.rectTransform.sizeDelta = new Vector2(w, h);
+            caption.text = CaptionFor(sp.name);
+            caption.rectTransform.anchoredPosition = new Vector2(0f, h * 0.5f + (aspect > 1.5f ? 70f : -10f));
             tapped = false;
             yield return Fade(logoGroup, 0f, 1f, 0.6f);
             for (float t = 0f; t < 1.7f && !tapped && !Skip; t += Time.unscaledDeltaTime) yield return null;
