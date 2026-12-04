@@ -65,6 +65,7 @@ public class FinalDoor : MonoBehaviour
     const float Width = 1.3f, Height = 2.1f;
     Vector3 bottom;
     bool opened;
+    bool hinted;
     float nextSparkle;
 
     public static void Create(Transform root, Vector3 bottom, GameManager gm)
@@ -101,7 +102,12 @@ public class FinalDoor : MonoBehaviour
 
         // رويدا توقف قدام الباب وتستنى
         RowaidaController rowaida = gm.Rowaida;
-        if (gm.IsPlaying && rowaida.transform.position.x >= bottom.x - Width * 0.5f - 1.4f) rowaida.Held = true;
+        if (gm.IsPlaying && rowaida.transform.position.x >= bottom.x - Width * 0.5f - 1.4f)
+        {
+            rowaida.Held = true;
+            // تلميح بسيط (مو مباشر): الإطار المنقط يلمع، وجملة تسأل وين الباب
+            if (!hinted) { hinted = true; gm.UI.ShowMessage("", 3.5f, "وصلنا إلى البيت... ولكن أين الباب؟"); }
+        }
 
         InkMark door = FindDrawnDoor();
         if (door != null) StartCoroutine(Open(door, gm));

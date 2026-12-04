@@ -58,6 +58,10 @@ public partial class AutoSolver
             case 54: return CodeWorld();
             case 55: return NumbersWorld();
             case 56: return BossWorld();
+            case 57: return Clouds();
+            case 58: return Stars();
+            case 59: return Nightmare();
+            case 60: return LastPageSolve();
             default: return null;   // الحل العام
         }
     }
@@ -1087,6 +1091,126 @@ public partial class AutoSolver
             }
             yield return null;
         }
+    }
+
+    // ٥٧ بين الغيوم
+    IEnumerator Clouds()
+    {
+        Vector4 cb = L.cloudBounces[0];
+        while (cb.x - R.x > 4f) yield return null;
+        yield return Draw(P(cb.x + 0.1f, cb.z + 0.15f), P(cb.y - 0.1f, cb.z + 0.15f));
+        // مخدة للريح النعسانة جنب راسها
+        Vector4 sw = L.sleepyWinds[0];
+        while (sw.x - R.x > 3f) yield return null;
+        yield return Oval(sw.w - 0.6f, sw.z + 3.1f, 0.75f, 0.42f);
+        // خرفان تصير جسر
+        Vector3 sb = L.sheepBridges[0];
+        while (sb.x - R.x > 4f) yield return null;
+        int slots = Mathf.CeilToInt((sb.y - sb.x) / 1.4f);
+        for (int i = 0; i < slots; i++)
+        {
+            yield return Circle(P(sb.x + 0.7f + i * 1.3f, sb.z + 2.2f), 0.45f, 16);
+            yield return Wait(0.4f);
+        }
+    }
+
+    // ٥٨ سماء النجوم
+    IEnumerator Stars()
+    {
+        Vector4 cs = L.constellations[0];
+        float[] dy = { 0f, 0.7f, 0.25f, 1.1f, 0.5f };
+        var knots = new List<Vector3>();
+        for (int i = 0; i < dy.Length; i++)
+            knots.Add(P(cs.x + 0.4f + i * (cs.y - cs.x - 0.8f) / (dy.Length - 1), cs.w + dy[i]));
+        while (cs.x - R.x > 4f) yield return null;
+        yield return Path(-99f, knots.ToArray());
+        // القمر النايم
+        Vector4 mf = L.moonFogs[0];
+        while (mf.x - R.x > 4f) yield return null;
+        yield return Draw(P(mf.w - 0.7f, mf.z + 6.2f), P(mf.w + 0.7f, mf.z + 6.2f));
+        // فانوس فوق السلة
+        Vector3 ll = L.lanternLifts[0];
+        while (ll.x - R.x > 4f) yield return null;
+        yield return Circle(P(ll.x, ll.y + 2.9f), 0.5f, 16);
+    }
+
+    // ٥٩ الكابوس والنور
+    IEnumerator Nightmare()
+    {
+        StartCoroutine(Lamps());
+        StartCoroutine(Generic());
+        // ابتسامة للوحش
+        Vector2 se = L.scaryEyes[0];
+        while (R.x < se.x - 4.8f) yield return null;
+        yield return Wait(0.6f);
+        yield return Path(-99f, P(se.x - 0.8f, se.y + 2.1f), P(se.x, se.y + 1.5f), P(se.x + 0.8f, se.y + 2.1f));
+        // المنبه الكبير يصحيها
+        Vector2 aw = L.alarmWakes[0];
+        while (aw.x - R.x > 5f) yield return null;
+        yield return Draw(P(aw.x - 0.6f, aw.y + 4.1f), P(aw.x + 0.6f, aw.y + 4.1f));
+    }
+
+    // لمبات (أشكال مسكرة) ورا رويدا لما يقرب الظل
+    IEnumerator Lamps()
+    {
+        float last = -99f;
+        while (Gm.IsPlaying)
+        {
+            ShadowChase sh = FindAnyObjectByType<ShadowChase>();
+            if (sh != null && R.x - sh.transform.position.x < 5f && Time.time - last > 3.5f && !Drawer.AutoDrawing)
+            {
+                last = Time.time;
+                yield return Circle(P(R.x - 1.7f, 1.4f), 0.45f, 16);
+            }
+            yield return null;
+        }
+    }
+
+    // ٦٠ الصفحة الأخيرة
+    IEnumerator LastPageSolve()
+    {
+        // قطرات الحبر: القلم قرب يخلص، نرسم على القطرات شوي شوي وكل قطرة تعبيه
+        Vector3 d = L.inkDrops;
+        while (R.x < -4f) yield return null;
+        for (int i = 0; i < 6; i++)
+        {
+            float u0 = Mathf.Max(0f, (i - 0.45f) / 5f), u1 = Mathf.Min(1f, (i + 0.45f) / 5f);
+            var seg = new List<Vector3>();
+            for (int k = 0; k <= 4; k++)
+            {
+                float u = Mathf.Lerp(u0, u1, k / 4f);
+                seg.Add(P(Mathf.Lerp(d.x, d.y, u), d.z + Mathf.Sin(u * Mathf.PI) * 0.9f));
+            }
+            yield return DrawPath(seg, 9f);
+            yield return Wait(0.35f);
+        }
+        // صور الذكريات: خط يمر على الثلاث صور
+        Vector3 pb = L.photoBridge;
+        while (pb.x - R.x > 4f) yield return null;
+        yield return Path(-99f, P(pb.x + 0.3f, pb.z + 2.7f), P((pb.x + pb.y) * 0.5f, pb.z + 3.4f), P(pb.y - 0.3f, pb.z + 2.7f));
+        // الصفحة اللي تنقلب: علامة كتاب وهي نايمة
+        Vector3 tp = L.turningPage;
+        TurningPage page = FindAnyObjectByType<TurningPage>();
+        while (tp.x - R.x > 3.5f) yield return null;
+        int tries = 0;
+        while (!(bool)Get(page, "marked") && tries++ < 4 && Gm.IsPlaying)
+        {
+            float t0 = (float)Get(page, "t0");
+            while (Mathf.Repeat(Time.time - t0, 4.6f) > 0.9f) yield return null;
+            yield return Draw(P((tp.x + tp.y) * 0.5f, tp.z + 1.1f), P((tp.x + tp.y) * 0.5f, tp.z - 0.8f));
+            yield return Wait(0.5f);
+        }
+        // طيارة ورق فوق المنصة
+        Vector4 pp = L.paperPlane;
+        while (pp.x - R.x > 4f) yield return null;
+        yield return Oval(pp.x + 0.5f, pp.z + 2.4f, 0.9f, 0.4f);
+        // الباب: نرسم باب بيت رويدا
+        // نمشي على الإطار المنقط (التلميح) قبل ما توصل رويدا
+        Vector3 door = L.door;
+        // رويدا توقف وتطلع جملة التلميح، نستنى شوي وبعدين نرسم الباب من اليمين
+        while (!(Gm.Rowaida.Held && R.x > door.x - 3f)) yield return null;
+        yield return Wait(2.2f);
+        yield return DrawPath(new List<Vector3> { P(door.x + 0.65f, door.y + 0.15f), P(door.x + 0.65f, door.y + 1.9f), P(door.x, door.y + 2.1f), P(door.x - 0.65f, door.y + 1.9f), P(door.x - 0.65f, door.y + 0.25f) }, 6f);
     }
 
     // ١٣ زيزو: نمسح رجال الثلج، ننط على ألواح الجليد، ونرسم الزلاجة

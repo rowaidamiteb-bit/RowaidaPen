@@ -509,6 +509,7 @@ public static class Lang
         { "عاد يهتز! لنسكته مرة أخرى", "It's vibrating again! Let's quiet it once more." },
         { "السطر يحتاج نوتات لا خطوطًا! لنرسم دائرة في كل مكان منقط", "The staff needs notes, not lines! Draw a circle in each dotted spot." },
         { "لنرسم نوتة (دائرة) في كل مكان منقط ليكتمل اللحن", "Draw a note (a circle) in each dotted spot to complete the tune" },
+        { "وصلنا إلى البيت... ولكن أين الباب؟", "We made it home... but where is the door?" },
         { "مفاتيح البيانو تصعد وتنزل! تمشي رويدا عليها حين تصبح بالارتفاع نفسه", "The piano keys go up and down! Rowaida walks on them when they're at the same height." },
         // المدرسة
         { "لنرمِ كرة على طرف المسطرة الآخر... كلما كانت أبعد كانت أقوى", "Throw a ball on the other end of the ruler... the farther out it lands, the stronger the launch." },
