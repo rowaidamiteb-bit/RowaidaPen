@@ -50,6 +50,10 @@ public partial class AutoSolver
             case 46: return ChocolateRiver();
             case 47: return Oven();
             case 48: return CandyCastle();
+            case 49: return LabPipes();
+            case 50: return LabFreeze();
+            case 51: return LabSize();
+            case 52: return LabMad();
             default: return null;   // الحل العام
         }
     }
@@ -866,6 +870,86 @@ public partial class AutoSolver
         yield return Marshmallows(L.chocoRivers[0]);
         yield return CandyGateLift(L.candyGates[0]);
         yield return Pancake(L.pancakePans[0]);
+    }
+
+    // ٤٩ أنابيب الألوان
+    IEnumerator LabPipes()
+    {
+        // أنبوب من كل خزان (أحمر وأزرق) للدورق = بنفسجي
+        while (R.x < 4f) yield return null;
+        Vector4 fl = L.labFlasks[0];
+        Vector3 mouth = P(fl.x, fl.y + 2.3f);
+        foreach (Vector4 tap in L.labTaps)
+        {
+            Vector3 nozzle = P(tap.x, tap.y - 1.1f);
+            yield return Draw(nozzle + P(0f, -0.1f), mouth + P(Mathf.Sign(tap.x - fl.x) * 0.25f, 0.15f));
+            yield return Wait(0.3f);
+        }
+        // السلايم: ثلاث دواير ياكلها
+        Vector4 sl = L.slimeFriends[0];
+        while (sl.w - R.x > 4f) yield return null;
+        SlimeFriend slime = FindAnyObjectByType<SlimeFriend>();
+        int tries = 0;
+        while ((float)Get(slime, "jumpT") < 0f && tries++ < 6 && Gm.IsPlaying)
+        {
+            yield return Circle(P(sl.w - 1.2f, sl.z + 3.2f), 0.5f, 16);
+            yield return Wait(1.2f);
+        }
+        // سلك من البطارية لمحرك المصعد
+        Vector4 c = L.circuitLifts[0];
+        while (c.x - R.x > 3f) yield return null;
+        yield return Draw(P(c.x + 1.7f, c.y + 2.6f), P(c.z - 0.95f, c.y + c.w + 2.2f));
+    }
+
+    // ٥٠ التجميد والذوبان
+    IEnumerator LabFreeze()
+    {
+        Vector4 fp = L.freezePools[0];
+        Vector3 nozzle = P(fp.w + 1.1f, fp.z + 1.9f);
+        while (R.x < nozzle.x - 4.5f) yield return null;
+        yield return Draw(nozzle, P((fp.x + fp.y) * 0.5f, fp.z + 0.4f));
+        Vector4 iw = L.iceWalls[0];
+        while (iw.w - R.x > 3.5f) yield return null;
+        yield return Draw(P(iw.w, iw.y + 1.55f), P(iw.x - 0.5f, iw.y + 1.7f));
+        // مظلة طويلة تحت سقف الثلج
+        Vector3 ic = L.icicles[0];
+        while (ic.x - R.x > 4f) yield return null;
+        yield return Draw(P(ic.x - 0.8f, 2.4f), P(ic.y + 0.8f, 2.4f));
+    }
+
+    // ٥١ التكبير والتصغير
+    IEnumerator LabSize()
+    {
+        Vector4 ray = L.sizeRays[0];
+        while (R.x < -4.5f) yield return null;
+        yield return Circle(P(ray.x, ray.z + 3.3f), 0.5f, 16);
+        // خط صغير داخل شعاع التكبير
+        Vector4 g = L.growBeams[0];
+        while (g.x - R.x > 4.5f) yield return null;
+        yield return Draw(P(g.x - 0.6f, g.y + 0.15f), P(g.x + 0.6f, g.y + 0.15f));
+        // دايرة بالسطل ترفع المنصة
+        Vector4 pl = L.pulleyLifts[0];
+        while (pl.x - R.x > 3f) yield return null;
+        yield return Circle(P(pl.w, pl.y + 2.7f + pl.z + 0.6f), 0.5f, 16);
+    }
+
+    // ٥٢ البركان: درج لكل درجة (والروبوت ينسخ بعضها)
+    IEnumerator LabMad()
+    {
+        float prevTop = 0f;
+        var walls = new List<Block>(L.blocks);
+        walls.Sort((a, b) => a.center.x.CompareTo(b.center.x));
+        foreach (Block w in walls)
+        {
+            float left = w.center.x - w.size.x * 0.5f, top = w.center.y + w.size.y * 0.5f;
+            if (top <= prevTop + 0.5f) { prevTop = Mathf.Max(prevTop, top); continue; }
+            while (left - R.x > 3.2f) yield return null;
+            yield return Wait(0.2f);
+            if (!RowaidaController.BridgeCovers(left - 2f, left, (prevTop + top) * 0.5f))
+                yield return Draw(P(Mathf.Max(left - 2.7f, R.x + 0.7f), prevTop + 0.15f), P(left + 0.25f, top + 0.15f));
+            while (R.x < left + 0.3f && Gm.IsPlaying) yield return null;
+            prevTop = top;
+        }
     }
 
     // ١٣ زيزو: نمسح رجال الثلج، ننط على ألواح الجليد، ونرسم الزلاجة
