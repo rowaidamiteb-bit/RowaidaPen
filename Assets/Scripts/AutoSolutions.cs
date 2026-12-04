@@ -32,6 +32,11 @@ public partial class AutoSolver
             case 28: return Calculator();
             case 29: return Scissors();
             case 30: return PencilCase();
+            case 31: return Clocks();
+            case 32: return Hourglasses();
+            case 33: return Gears();
+            case 34: return Alarms();
+            case 35: return DayNightSolve();
             default: return null;   // الحل العام
         }
     }
@@ -273,9 +278,11 @@ public partial class AutoSolver
                 if (stateF.GetValue(c).ToString() == "Flipped") continue;
                 Vector3 p = c.transform.position;
                 float dx = p.x - R.x;
-                if (dx > 0.9f && dx < 5.5f && Mathf.Abs(p.y - R.y) < 2.5f)
+                if (dx > 0.8f && dx < 3.6f && !Gm.Rowaida.Held && Mathf.Abs(p.y - R.y) < 2.5f)
                 {
-                    yield return Drawer.DrawAnimated(new List<Vector3> { P(p.x - 0.2f, p.y + 0.5f), P(p.x + 0.6f, p.y + 0.1f) }, 14f);
+                    // خط مايل لفوق (مثل منحدر صغير) عشان ما يسد طريق رويدا
+                    float s = p.y - 0.28f;
+                    yield return Drawer.DrawAnimated(new List<Vector3> { P(Mathf.Max(p.x - 1.3f, R.x + 0.6f), s + 0.15f), P(p.x + 0.5f, s + 0.7f) }, 14f);
                     yield return Wait(0.4f);
                     break;
                 }
@@ -452,6 +459,107 @@ public partial class AutoSolver
     {
         while (from - R.x > 2f) yield return null;
         yield return Draw(P(from - 0.4f, 0.17f), P(to + 0.4f, 0.17f));
+    }
+
+    // ٣١ الساعة: خط صغير تحت مكان العقرب لما يستوي
+    IEnumerator Clocks()
+    {
+        foreach (Vector3 c in L.clocks)
+        {
+            while (c.x - R.x > 4f) yield return null;
+            yield return Draw(P(c.y - 2.4f, -0.5f), P(c.y - 0.6f, -0.5f));
+            while (R.x < c.y + 0.3f && Gm.IsPlaying) yield return null;
+        }
+    }
+
+    // ٣٢ الساعة الرملية: خط يلمس كل ساعة رملية، ونقلب العقارب
+    IEnumerator Hourglasses()
+    {
+        StartCoroutine(ScorpionHills());
+        foreach (Vector4 h in L.hourglasses)
+        {
+            while (h.x - R.x > 3.5f) yield return null;
+            yield return Draw(P(h.z - 1.1f, h.w - 1.0f), P(h.z - 0.6f, h.w - 0.4f));
+        }
+    }
+
+    // تل صغير فوق كل عقرب (مثل السلطعون): رويدا تطلع عليه وتعدي من فوقه
+    IEnumerator ScorpionHills()
+    {
+        foreach (Vector3 s in L.scorpions)
+        {
+            while (s.x - R.x > 3.2f) yield return null;
+            yield return Hill(s.x - 0.6f, s.z + 0.15f, s.y + 0.5f, s.z + 0.15f, s.z + 2.1f, -99f);
+        }
+    }
+
+    // ٣٣ التروس: خط يوصل كل ترسين ورا بعض
+    IEnumerator Gears()
+    {
+        foreach (GearSpec g in L.gearBridges)
+        {
+            while (g.from - R.x > 4f) yield return null;
+            for (int i = 0; i < g.gears.Length - 1; i++)
+            {
+                Vector3 a = g.gears[i], b = g.gears[i + 1];
+                Vector3 ca = P(a.x, a.y), cb = P(b.x, b.y);
+                Vector3 dir = (cb - ca).normalized;
+                yield return Draw(ca + dir * (a.z * 0.85f), cb - dir * (b.z * 0.85f));
+            }
+            while (R.x < g.to + 0.3f && Gm.IsPlaying) yield return null;
+        }
+    }
+
+    // ٣٤ المنبه: كورة على زر كل منبه، وآخر واحد طريق مايل تتدحرج عليه الكورة
+    IEnumerator Alarms()
+    {
+        StartCoroutine(Generic());
+        foreach (Vector4 a in L.alarms)
+        {
+            while (a.x - R.x > 4.5f) yield return null;
+            var sleeper = FindSleeper(a.x);
+            int tries = 0;
+            while (Gm.IsPlaying && tries++ < 3 && sleeper != null && (float)Get(sleeper, "ringT") < 0f)
+            {
+                if (a.w > 0.5f)
+                {
+                    // سقف فوقه: طريق مايل من اليمين، والكورة فوقه
+                    if (tries == 1)
+                    {
+                        yield return Draw(P(43f, 4.4f), P(39.1f, 3.2f));
+                        yield return Circle(P(43.2f, 5.25f), 0.5f, 16);
+                    }
+                    else yield return Circle(P(39.75f, 3.95f), 0.45f, 16);   // ما وصلت: كورة صغيرة جنب المنبه تحت السقف
+                }
+                else yield return Oval(a.y, a.z + 2f, 0.7f, 0.5f);
+                yield return WaitUntil(() => (float)Get(sleeper, "ringT") >= 0f, 3f);
+            }
+            while (R.x < a.x + 1f && Gm.IsPlaying) yield return null;
+        }
+    }
+
+    AlarmSleeper FindSleeper(float x)
+    {
+        foreach (AlarmSleeper s in FindObjectsByType<AlarmSleeper>(FindObjectsSortMode.None))
+            if (Mathf.Abs((float)Get(s, "sleeperX") - x) < 0.5f) return s;
+        return null;
+    }
+
+    // ٣٥ الليل والنهار: لما توقف رويدا تستنى الوقت الثاني، نلمس قرص الشمس والقمر بخط
+    IEnumerator DayNightSolve()
+    {
+        DayNight dn = FindAnyObjectByType<DayNight>();
+        while (Gm.IsPlaying)
+        {
+            if ((bool)Get(dn, "holding"))
+            {
+                Transform dial = (Transform)Get(dn, "dial");
+                Vector3 d = dial.position;
+                yield return Draw(P(d.x - 0.5f, d.y - 0.5f), P(d.x + 0.5f, d.y + 0.5f));
+                yield return Wait(0.8f);
+            }
+            yield return null;
+        }
     }
 
     // ١٣ زيزو: نمسح رجال الثلج، ننط على ألواح الجليد، ونرسم الزلاجة
