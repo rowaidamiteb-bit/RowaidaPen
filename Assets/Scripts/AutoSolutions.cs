@@ -42,6 +42,10 @@ public partial class AutoSolver
             case 38: return Notes();
             case 39: return Strings();
             case 40: return Concert();
+            case 41: return ForestSeeds();
+            case 42: return ForestMushrooms();
+            case 43: return ForestRiver();
+            case 44: return ForestHive();
             default: return null;   // الحل العام
         }
     }
@@ -656,6 +660,110 @@ public partial class AutoSolver
                 yield return Circle(P(n.x, st.top + n.y * 0.24f), 0.42f, 16);
             while (R.x < st.to + 0.3f && Gm.IsPlaying) yield return null;
         }
+    }
+
+    // نط عند x لو فيه جذع مقطوع
+    IEnumerator StumpJumps()
+    {
+        var stumps = new List<Vector2>(L.stumps);
+        stumps.Sort((a, b) => a.x.CompareTo(b.x));
+        foreach (Vector2 s in stumps) yield return JumpAt(s.x - 1.3f);
+    }
+
+    // شبكة عنكبوت: خط يقطعها
+    IEnumerator CutWeb(float x, float top)
+    {
+        while (x - R.x > 3.2f) yield return null;
+        yield return Draw(P(x - 0.3f, top + 2.6f), P(x + 0.3f, top + 0.9f));
+    }
+
+    // بذرة (دايرة) تطيح بحفرة التراب
+    IEnumerator Seed(Vector3 pit)
+    {
+        while (pit.x - R.x > 3.5f) yield return null;
+        yield return Oval((pit.x + pit.y) * 0.5f, pit.z + 2.4f);
+    }
+
+    // فطرة نايمة: خط يلمسها تصحى
+    IEnumerator WakeMushroom(Vector3 m)
+    {
+        while (m.x - R.x > 4f) yield return null;
+        yield return Draw(P(m.x - 0.5f, m.y + 1.4f), P(m.x + 0.5f, m.y + 0.6f));
+    }
+
+    // نهر بجذوع: خط على النهر يصير حبل
+    IEnumerator RiverRope(Vector3 r)
+    {
+        while (r.x - R.x > 3.5f) yield return null;
+        yield return Draw(P(r.x + 1f, -0.6f), P(r.y - 1f, -0.6f));
+    }
+
+    // خلية نحل: دايرة تصير وردة تلهي النحل
+    IEnumerator Flower(Vector3 h)
+    {
+        while (h.x - h.z - R.x > 3f) yield return null;
+        yield return Circle(P(h.x - h.z - 1.2f, h.y + 2.2f), 0.5f, 16);
+    }
+
+    // ٤١ مدخل الغابة
+    IEnumerator ForestSeeds()
+    {
+        StartCoroutine(StumpJumps());
+        yield return CutWeb(2.5f, 0f);
+        yield return Seed(L.seedPits[0]);
+        // الشجرة اليابسة: خط يلمسها من فوق تطيح جسر
+        Vector3 d = L.deadTrees[0];
+        while (d.x - R.x > 4f) yield return null;
+        float len = d.y - d.x + 1.6f;
+        yield return Draw(P(d.x - 1.1f, d.z + len * 0.75f), P(d.x + 0.1f, d.z + len * 0.6f));
+    }
+
+    // ٤٢ بستان الفطر
+    IEnumerator ForestMushrooms()
+    {
+        // القنفذ: خط قدامه
+        Hedgehog hog = FindAnyObjectByType<Hedgehog>();
+        while (hog != null && (bool)(Get(hog, "stopT") is float st && st < 0f))
+        {
+            Vector3 p = hog.transform.position;
+            float dx = p.x - R.x;
+            if (dx > 1.3f && dx < 5f) { yield return Draw(P(p.x - 0.3f, p.y + 0.7f), P(p.x + 0.3f, p.y - 0.3f)); yield return Wait(0.5f); }
+            yield return null;
+            if (R.x > 10.5f) break;
+        }
+        // الكرمة: خط تحت طرفها يطولها
+        VineSwing vine = FindAnyObjectByType<VineSwing>();
+        while (12.8f - R.x > 3f) yield return null;
+        Vector3 pv = (Vector3)Get(vine, "pivot");
+        yield return Draw(P(pv.x - 2.6f, pv.y - 4.0f), P(pv.x + 2.6f, pv.y - 4.0f));
+        // البومة: دايرة على عيونها
+        OwlWatch owl = FindAnyObjectByType<OwlWatch>();
+        while (25f - 3f - R.x > 4f) yield return null;
+        Vector3 head = ((Transform)Get(owl, "head")).position;
+        yield return Circle(head, 0.45f, 16);
+        yield return WakeMushroom(L.mushrooms[0]);
+    }
+
+    // ٤٣ ضفاف النهر
+    IEnumerator ForestRiver()
+    {
+        yield return RiverRope(L.rivers[0]);
+        Vector3 pond = L.turtlePonds[0];
+        while (pond.x - R.x > 3.5f) yield return null;
+        yield return Circle(P((pond.x + pond.y) * 0.5f, pond.z - 0.3f), 0.5f, 16);
+        yield return CutWeb(L.webs[0].x, L.webs[0].y);
+    }
+
+    // ٤٤ خلية النحل
+    IEnumerator ForestHive()
+    {
+        yield return Flower(L.hives[0]);
+        yield return Seed(L.seedPits[0]);
+        yield return GlueLine(L.honeys[0].x, L.honeys[0].y);
+        yield return Flower(L.hives[1]);
+        yield return WakeMushroom(L.mushrooms[0]);
+        yield return RiverRope(L.rivers[0]);
+        yield return Flower(L.hives[2]);
     }
 
     // ١٣ زيزو: نمسح رجال الثلج، ننط على ألواح الجليد، ونرسم الزلاجة
