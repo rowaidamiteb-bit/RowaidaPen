@@ -1298,7 +1298,7 @@ public partial class AutoSolver
                 if (i > 0)
                 {
                     FloaterSpec cur = specs[i - 1];
-                    float t = Time.time - clockStart;
+                    float t = floaters.Count > 0 ? (float)clockField.GetValue(floaters[0]) : Time.time - clockStart;
                     supportRight = cur.centerX + cur.amplitude * Mathf.Sin(t * Mathf.PI * 2f / cur.period + cur.phase) + cur.width * 0.5f;
                 }
                 if (supportRight - R.x < 1.4f) break;
@@ -1310,7 +1310,7 @@ public partial class AutoSolver
             {
                 FloaterSpec next = specs[i];
                 // متى توصل رويدا تقريبًا
-                float t = Time.time - clockStart;
+                float t = floaters.Count > 0 ? (float)clockField.GetValue(floaters[0]) : Time.time - clockStart;
                 float dist = next.centerX - next.width * 0.5f - R.x;
                 float arrive = t + Mathf.Max(0.5f, dist / 2.8f);
                 float nx = next.centerX + next.amplitude * Mathf.Sin(arrive * Mathf.PI * 2f / next.period + next.phase);

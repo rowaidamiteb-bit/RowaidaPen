@@ -19,7 +19,7 @@ public static class VideoTour
     const string StatusFile = "Temp/ClaudeCaptures/video_status.txt";
     const string PendingKey = "VideoTour.Pending";
     const string LevelsKey = "VideoTour.Levels";
-    public const string OutputBase = "Recordings/RowaidaPen_Tour";
+    public const string OutputBase = "Recordings/RowaidaPen_Gameplay";
 
     static RecorderController recorder;
     static readonly Stack<IEnumerator> steps = new Stack<IEnumerator>();
@@ -120,8 +120,18 @@ public static class VideoTour
     {
         if (recorder != null && recorder.IsRecording()) recorder.StopRecording();
         recorder = null;
-        Status("done");
-        EditorApplication.isPlaying = false;
+        Status("saved");
+        // نعطي الملف وقت ينحفظ قبل ما نطلع من اللعب
+        double at = EditorApplication.timeSinceStartup + 6.0;
+        EditorApplication.CallbackFunction wait = null;
+        wait = () =>
+        {
+            if (EditorApplication.timeSinceStartup < at) return;
+            EditorApplication.update -= wait;
+            Status("done");
+            EditorApplication.isPlaying = false;
+        };
+        EditorApplication.update += wait;
     }
 
     // ---------- الجولة ----------
@@ -199,6 +209,7 @@ public static class VideoTour
         yield return WaitUntil(() => Object.FindAnyObjectByType<IntroCutscene>() == null, 240f);
         Status("intro-done");
 
+        if (Gm.GetComponent<AutoSolver>() == null) Gm.gameObject.AddComponent<AutoSolver>();
         int total = Levels.All.Count;
         int last = levelCount > 0 ? Mathf.Min(levelCount, total) : total;
         for (int i = 0; i < last; i++)
@@ -228,17 +239,20 @@ public static class VideoTour
             yield return Wait(0.8f);
         }
 
-        Teleport(0.5f);
-        yield return Wait(1.3f);
-        Teleport(0.97f);
-        yield return Wait(0.3f);
-        float tryEnd = Now + 4f;
-        while (Gm.IsPlaying && Now < tryEnd)
+        // لعب حقيقي: اللاعب الآلي يرسم الحلول، ونستنى لين توصل رويدا الباب
+        float start = Now;
+        while (Now - start < 240f)
         {
-            Gm.OnRowaidaReachedDoor();
-            yield return Wait(0.25f);
+            if (!Gm.IsPlaying && !Gm.Paused && Gm.Hearts > 0 && Gm.LevelIndex == i) break;
+            yield return null;
         }
-        Status("level " + (i + 1) + " won=" + !Gm.IsPlaying);
+        if (Gm.IsPlaying)
+        {
+            // احتياط بس لو علقت (ما يصير عادة)
+            Status("level " + (i + 1) + " STUCK, finishing");
+            Gm.OnRowaidaReachedDoor();
+        }
+        Status("level " + (i + 1) + " won t=" + (Now - start).ToString("0") + " falls=" + AutoSolver.Falls);
 
         if (finalLevel)
         {

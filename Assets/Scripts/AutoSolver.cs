@@ -42,7 +42,8 @@ public partial class AutoSolver : MonoBehaviour
         {
             restart = false;
             runningLevel = Gm.LevelIndex;
-            if (routine != null) StopCoroutine(routine);
+            // نوقف كل شي من المرحلة اللي قبل (حتى الأشياء اللي تشتغل جنب الحل)
+            StopAllCoroutines();
             Drawer.CancelStroke();
             routine = StartCoroutine(Run(runningLevel));
         }
@@ -63,7 +64,9 @@ public partial class AutoSolver : MonoBehaviour
 
     protected IEnumerator DrawPath(List<Vector3> pts, float speed = 11f)
     {
-        while (Drawer.AutoDrawing) yield return null;
+        float waitEnd = Time.time + 3f;
+        while (Drawer.AutoDrawing && Time.time < waitEnd) yield return null;
+        if (Drawer.AutoDrawing) Drawer.CancelStroke();
         yield return Drawer.DrawAnimated(pts, speed);
     }
 
@@ -211,6 +214,12 @@ public partial class AutoSolver : MonoBehaviour
         {
             if (R.x > g.z) continue;
             float lead = L.Rain ? 1.3f : 2.4f;
+            // الوحوش اللي جنب الحفرة نمسحها بدري (قبل ما توصل رويدا)
+            if (L.Scribbly)
+            {
+                while (g.x - R.x > 8f) yield return null;
+                yield return EraseMonstersNear(g.x - 5f, g.z + 5f);
+            }
             // الوحوش اللي قبل الحفرة
             while (g.x - R.x > lead)
             {
