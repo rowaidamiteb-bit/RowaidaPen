@@ -46,6 +46,10 @@ public partial class AutoSolver
             case 42: return ForestMushrooms();
             case 43: return ForestRiver();
             case 44: return ForestHive();
+            case 45: return KitchenPot();
+            case 46: return ChocolateRiver();
+            case 47: return Oven();
+            case 48: return CandyCastle();
             default: return null;   // الحل العام
         }
     }
@@ -764,6 +768,104 @@ public partial class AutoSolver
         yield return WakeMushroom(L.mushrooms[0]);
         yield return RiverRope(L.rivers[0]);
         yield return Flower(L.hives[2]);
+    }
+
+    // خط صغير يلمس شي (زر، مقبض، مكون...)
+    IEnumerator Touch(Vector3 p, float size = 0.45f)
+    {
+        yield return Draw(P(p.x - size, p.y + size * 0.7f), P(p.x + size, p.y - size * 0.7f));
+    }
+
+    IEnumerator CandyGateLift(Vector2 g)
+    {
+        while (g.x - R.x > 3.2f) yield return null;
+        yield return Draw(P(g.x - 1.6f, g.y + 1.2f), P(g.x + 0.4f, g.y + 1.2f));
+    }
+
+    // نهر الشوكولاتة: دواير تصير مارشملو بكل مكان
+    IEnumerator Marshmallows(Vector3 r)
+    {
+        while (r.x - R.x > 3.5f) yield return null;
+        int n = Mathf.Max(2, Mathf.RoundToInt((r.y - r.x) / 1.5f));
+        float w = (r.y - r.x) / n;
+        for (int i = 0; i < n; i++)
+            yield return Circle(P(r.x + (i + 0.5f) * w, r.z + 0.6f), 0.45f, 16);
+    }
+
+    IEnumerator Pancake(Vector3 s)
+    {
+        while (s.x - R.x > 3.5f) yield return null;
+        PancakeFlip pf = null;
+        foreach (PancakeFlip p in FindObjectsByType<PancakeFlip>(FindObjectsSortMode.None))
+            if (Mathf.Abs((float)Get(p, "from") - s.x) < 0.1f) pf = p;
+        if (pf == null || (float)Get(pf, "flipT") >= 0f) yield break;   // انقلبت من قبل
+        // خط مرتفع فوق المقلاة (أعلى من رويدا، فكرة رويدا): يلمسها وينمسح
+        yield return Draw(P(s.x - 1.5f, s.z + 1.35f), P(s.x - 0.15f, s.z + 1.35f));
+    }
+
+    // ٤٥ قدر الطبخ: المكونات بترتيب الوصفة، ومغناطيس للثلاجة
+    IEnumerator KitchenPot()
+    {
+        RecipePot pot = FindAnyObjectByType<RecipePot>();
+        var items = (Transform[])Get(pot, "items");
+        while (6f - R.x > 3.5f) yield return null;
+        foreach (int i in new[] { 1, 0, 2 })
+        {
+            yield return Touch(items[i].position);
+            yield return Wait(1.2f);
+        }
+        Vector3 f = L.fridges[0];
+        while (f.x - f.z - R.x > 3f) yield return null;
+        yield return Circle(P(f.x + 1.4f, f.y + 1.6f), 0.5f, 16);
+    }
+
+    // ٤٦ نهر الشوكولاتة
+    IEnumerator ChocolateRiver()
+    {
+        yield return CandyGateLift(L.candyGates[0]);
+        yield return Marshmallows(L.chocoRivers[0]);
+        GumballPit gp = FindAnyObjectByType<GumballPit>();
+        while (L.gumballPits[0].x - R.x > 3.5f) yield return null;
+        yield return Touch(((Transform)Get(gp, "crank")).position);
+    }
+
+    // ٤٧ الفرن والمقلاة
+    IEnumerator Oven()
+    {
+        yield return Pancake(L.pancakePans[0]);
+        Conveyor cv = FindAnyObjectByType<Conveyor>();
+        while (L.conveyors[0].x - R.x > 3f) yield return null;
+        yield return Touch(((Transform)Get(cv, "lever")).position + Vector3.up * 0.4f);
+        OvenDoor od = FindAnyObjectByType<OvenDoor>();
+        while (L.ovenDoors[0].x - R.x > 4f) yield return null;
+        yield return Touch(((Transform)Get(od, "knob")).position);
+    }
+
+    // ٤٨ قلعة الحلوى
+    IEnumerator CandyCastle()
+    {
+        // الدببة: حلاوة تلهيها، وبعدين الجسر بسرعة
+        Vector4 jb = L.jellyBears[0];
+        JellyBears bears = FindAnyObjectByType<JellyBears>();
+        while (jb.x - R.x > 3.5f) yield return null;
+        int tries = 0;
+        while (R.x < jb.y + 0.2f && Gm.IsPlaying)
+        {
+            if (!(bool)Get(bears, "Busy") && tries < 4) { tries++; yield return Circle(P(jb.x - 1.6f, jb.z + 2.6f), 0.5f, 16); yield return Wait(0.6f); }
+            if ((bool)Get(bears, "Busy") && !RowaidaController.BridgeCovers(jb.x, jb.y, jb.z + 0.15f))
+                yield return Draw(P(jb.x - 0.3f, jb.z + 0.15f), P(jb.y + 0.4f, jb.z + 0.15f));
+            yield return null;
+        }
+        // الكيكة: درج كريمة، ونطفي الشموع
+        Vector3 cake = L.cakes[0];
+        CakeTower ct = FindAnyObjectByType<CakeTower>();
+        while (cake.x - R.x > 4.5f) yield return null;
+        yield return Draw(P(cake.x - 3.4f, 0.15f), P(cake.x + 0.25f, cake.z + 0.15f));
+        var flames = (List<Transform>)Get(ct, "flames");
+        foreach (Transform fl in flames) yield return Touch(fl.position, 0.35f);
+        yield return Marshmallows(L.chocoRivers[0]);
+        yield return CandyGateLift(L.candyGates[0]);
+        yield return Pancake(L.pancakePans[0]);
     }
 
     // ١٣ زيزو: نمسح رجال الثلج، ننط على ألواح الجليد، ونرسم الزلاجة
