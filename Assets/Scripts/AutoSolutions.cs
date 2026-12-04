@@ -54,6 +54,10 @@ public partial class AutoSolver
             case 50: return LabFreeze();
             case 51: return LabSize();
             case 52: return LabMad();
+            case 53: return PixelWorld();
+            case 54: return CodeWorld();
+            case 55: return NumbersWorld();
+            case 56: return BossWorld();
             default: return null;   // الحل العام
         }
     }
@@ -949,6 +953,139 @@ public partial class AutoSolver
                 yield return Draw(P(Mathf.Max(left - 2.7f, R.x + 0.7f), prevTop + 0.15f), P(left + 0.25f, top + 0.15f));
             while (R.x < left + 0.3f && Gm.IsPlaying) yield return null;
             prevTop = top;
+        }
+    }
+
+    // ٥٣ عالم البكسل
+    IEnumerator PixelWorld()
+    {
+        // خط يمر على العملات (قوس فوق الطريق)
+        Vector4 cg = L.coinGates[0];
+        while (R.x < -4f) yield return null;
+        yield return Path(-99f, P(cg.x - 0.3f, cg.z + 2.7f), P((cg.x + cg.y) * 0.5f, cg.z + 4.1f), P(cg.y + 0.3f, cg.z + 2.7f));
+        // صندوق يطيح على وحش البكسل
+        PixelCreature pc = FindAnyObjectByType<PixelCreature>();
+        Vector4 cr = L.pixelCreatures[0];
+        while (cr.x - R.x > 4.5f) yield return null;
+        int tries = 0;
+        while (Get(pc, "cage") == null && tries++ < 4 && Gm.IsPlaying)
+        {
+            float x = (float)Get(pc, "x");
+            yield return Rect(x - 0.45f, cr.z + 1.4f, x + 0.45f, cr.z + 2.3f);
+            yield return Wait(1.2f);
+        }
+        // تكسير الطوب: خطك فوق الحفرة مضرب وجسر
+        Vector4 bo = L.breakouts[0];
+        while (bo.x - R.x > 3f) yield return null;
+        yield return Draw(P(bo.x - 0.3f, bo.z + 0.15f), P(bo.y + 0.35f, bo.z + 0.15f));
+    }
+
+    // ٥٤ الكود
+    IEnumerator CodeWorld()
+    {
+        Vector4 cl = L.commandLifts[0];
+        Vector2 sc = new Vector2(cl.x - 3f, cl.y + 5f);
+        while (R.x < -3f) yield return null;
+        yield return Draw(P(sc.x - 0.6f, sc.y - 0.6f), P(sc.x - 0.6f, sc.y + 0.6f));   // فوق
+        yield return Wait(0.3f);
+        yield return Draw(P(sc.x - 0.1f, sc.y), P(sc.x + 1.1f, sc.y));                // يمين
+        // الحشرة: دايرة حواليها
+        BugCatch bug = FindAnyObjectByType<BugCatch>();
+        Vector4 bc = L.bugCatches[0];
+        while (bc.z - R.x > 6f) yield return null;
+        int tries = 0;
+        while ((float)Get(bug, "caughtT") < 0f && tries++ < 5 && Gm.IsPlaying)
+        {
+            Vector3 b = (Vector3)Get(bug, "bug");
+            Vector3 g = (Vector3)Get(bug, "goal");
+            Vector3 c = Vector3.MoveTowards(b, g, 0.35f);
+            yield return Drawer.DrawAnimated(CirclePts(c, 1f, 18), 22f);
+            yield return Wait(0.5f);
+        }
+        // حلقة التكرار: خط يقطعها
+        Vector4 ld = L.loopDoors[0];
+        while (ld.x - R.x > 5f) yield return null;
+        yield return Draw(P(ld.x - 3f, ld.y + 4.6f), P(ld.x - 0.6f, ld.y + 4.6f));
+    }
+
+    static List<Vector3> CirclePts(Vector3 c, float r, int n)
+    {
+        var pts = new List<Vector3>();
+        for (int i = 0; i <= n; i++)
+        {
+            float a = Mathf.PI * 2f * i / n + Mathf.PI * 0.5f;
+            pts.Add(c + new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0f));
+        }
+        pts.Add(pts[1]);
+        return pts;
+    }
+
+    // ٥٥ لعبة الأرقام
+    IEnumerator NumbersWorld()
+    {
+        // بوابة الرقم: نفس عدد الخطوط بالمربع
+        Vector4 tg = L.tallyGates[0];
+        while (R.x < -3f) yield return null;
+        for (int i = 0; i < (int)tg.z; i++)
+            yield return Draw(P(tg.w - 0.8f + i * 0.55f, tg.y + 3.3f), P(tg.w - 0.8f + i * 0.55f, tg.y + 4.1f));
+        // الميزان: نفس العدد دواير بالكفة اليمين
+        Vector4 ns = L.numberScales[0];
+        NumberScale scale = FindAnyObjectByType<NumberScale>();
+        while (ns.x - R.x > 5f) yield return null;
+        for (int i = 0; i < (int)ns.z; i++)
+        {
+            Vector3 pan = ((Transform)Get(scale, "panR")).position;
+            yield return Circle(P(pan.x, pan.y + 1.4f), 0.45f, 16);
+            yield return Wait(1f);
+        }
+        // الآلة الحاسبة: دايرة حول الجواب الصح (الزر الوسط)
+        CalcRamp cr = FindAnyObjectByType<CalcRamp>();
+        while (L.calculators[0].x - R.x > 8f) yield return null;
+        var keys = (List<Vector3>)Get(cr, "keys");
+        yield return Circle(keys[1], 0.75f, 18);
+    }
+
+    // ٥٦ الزعيم الأخير
+    IEnumerator BossWorld()
+    {
+        StartCoroutine(Firewalls());
+        StartCoroutine(Generic());
+        foreach (PopupAd p in new List<PopupAd>(FindObjectsByType<PopupAd>(FindObjectsSortMode.None)))
+            StartCoroutine(ClosePopup(p));
+        Vector2 sv = L.saveButtons[0];
+        while (sv.x - R.x > 5f) yield return null;
+        yield return Circle(P(sv.x, sv.y + 3.3f), 0.95f, 18);
+    }
+
+    IEnumerator ClosePopup(PopupAd p)
+    {
+        while (p != null && Gm.IsPlaying)
+        {
+            if ((bool)Get(p, "shown") && !(bool)Get(p, "closed"))
+            {
+                Vector3 xb = (Vector3)Get(p, "xBtn");
+                yield return Draw(xb + P(-0.35f, 0.35f), xb + P(0.35f, -0.35f));
+                yield return Wait(0.5f);
+            }
+            yield return null;
+        }
+    }
+
+    // جدار حماية (شكل مسكر) ورا رويدا لما يقرب الفيروس
+    IEnumerator Firewalls()
+    {
+        VirusBoss v = FindAnyObjectByType<VirusBoss>();
+        float last = -99f;
+        while (Gm.IsPlaying && v != null)
+        {
+            float gap = R.x - v.transform.position.x;
+            if (gap < 4.5f && Time.time - last > 4f && !Drawer.AutoDrawing)
+            {
+                last = Time.time;
+                float x = R.x - 1.6f;
+                yield return Rect(x - 0.4f, 0.3f, x + 0.4f, 1.9f);
+            }
+            yield return null;
         }
     }
 
