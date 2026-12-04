@@ -1,0 +1,475 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+// حلول المراحل الخاصة (رقم المرحلة يبدأ من 1)
+public partial class AutoSolver
+{
+    IEnumerator Solution(int index)
+    {
+        switch (index + 1)
+        {
+            case 8: return Hints();
+            case 9: return Floaters();
+            case 10: return UpsideDown();
+            case 11: return SpilledInk();
+            case 12: return Vanishing();
+            case 13: return Snow();
+            case 14: return Space();
+            case 15: return Balloons();
+            case 16: return Fire();
+            case 17: return Portals();
+            case 18: return Canyon();
+            case 19: return Fireflies();
+            case 20: return EraserChase();
+            case 21: return Tide();
+            case 22: return Hints(2.5f);
+            case 23: return Octopus();
+            case 24: return Whirlpools();
+            case 25: return Lighthouse();
+            default: return null;   // الحل العام
+        }
+    }
+
+    // نط عند x (لما تكون واقفة)
+    IEnumerator JumpAt(float x)
+    {
+        while (R.x < x) yield return null;
+        float end = Time.time + 1f;
+        while (Time.time < end)
+        {
+            Gm.Rowaida.Jump();
+            yield return null;
+            if (Gm.Rowaida.GetComponent<Rigidbody>().linearVelocity.y > 1f) break;
+        }
+    }
+
+    // ١٥ البالونات: سلال البالونات قبل ما توصل رويدا، والخط الأزرق، وآخر شي جسر نازل
+    IEnumerator Balloons()
+    {
+        yield return Hints(6f);
+        yield return BridgeGap(new Vector4(40f, 6.5f, 43f, 0f));
+    }
+
+    // ١٦ النار: الجسر أول ما تنطفي الحفرة، ودرع فوق راسها من نفخة التنين
+    IEnumerator Fire()
+    {
+        var pits = new List<FirePit>(FindObjectsByType<FirePit>(FindObjectsSortMode.None));
+        var fromF = typeof(FirePit).GetField("from", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var toF = typeof(FirePit).GetField("to", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var activeP = typeof(FirePit).GetProperty("Active", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        pits.Sort((a, b) => ((float)fromF.GetValue(a)).CompareTo((float)fromF.GetValue(b)));
+        var shields = HintPaths(out var colors);
+        int s = 0;
+        foreach (FirePit pit in pits)
+        {
+            float from = (float)fromF.GetValue(pit), to = (float)toF.GetValue(pit);
+            // الدروع اللي قبل الحفرة
+            while (s < shields.Count && shields[s][0].x < from)
+            {
+                yield return DrawHint(shields[s], colors[s], 3.5f);
+                s++;
+            }
+            while (from - R.x > 2.2f) yield return null;
+            // أول ما تنطفي نرسم الجسر، ولو احترق قبل ما تعدي نرسمه مرة ثانية
+            while (R.x < to + 0.3f && Gm.IsPlaying)
+            {
+                if (!(bool)activeP.GetValue(pit) && !RowaidaController.BridgeCovers(from, to, 0.15f))
+                    yield return Draw(P(from - 0.35f, 0.15f), P(to + 0.45f, 0.15f));
+                yield return null;
+            }
+        }
+    }
+
+    // شكل بيضاوي مغلق (كورة)
+    IEnumerator Oval(float cx, float cy, float rx = 1.15f, float ry = 0.42f, float speed = 13f)
+    {
+        var pts = new List<Vector3>();
+        for (int i = 0; i <= 20; i++)
+        {
+            float a = Mathf.PI * 2f * i / 20f;
+            pts.Add(P(cx + Mathf.Cos(a) * rx, cy + Mathf.Sin(a) * ry));
+        }
+        pts.Add(pts[1]);
+        yield return DrawPath(pts, speed);
+    }
+
+    // ١٧ البوابات: كورة فوق البوابة الزرقا تطيح على الزر، وجسر بعد البوابة الثالثة
+    IEnumerator Portals()
+    {
+        // الكورة الأولى (البوابة ثابتة)
+        while (R.x < 17.5f) yield return null;
+        yield return Oval(23f, 4.7f);
+        // لو ما انفتح الباب نعيدها
+        yield return RetryBall(23f, 29.6f, false);
+        // جسر البوابة الثالثة
+        while (R.x < 31f) yield return null;
+        yield return Draw(P(37.2f, 0.9f), P(41.4f, 0.1f));
+        // الكورة الثانية: البوابة البرتقالية تمشي، نرميها لما تكون فوق الزر
+        while (R.x < 40.5f) yield return null;
+        yield return TimedBall();
+        yield return RetryBall(44f, 48.1f, true);
+    }
+
+    IEnumerator TimedBall()
+    {
+        while (Mathf.Repeat(Time.time, 4f) < 0.7f || Mathf.Repeat(Time.time, 4f) > 0.8f) yield return null;
+        yield return Oval(44f, 4.7f);
+    }
+
+    // إذا رويدا وقفت عند الباب المقفل فترة، نرسم الكورة مرة ثانية
+    IEnumerator RetryBall(float cx, float gateX, bool timed)
+    {
+        float stuckSince = -1f;
+        while (Gm.IsPlaying && R.x < gateX + 0.6f)
+        {
+            if (R.x > gateX - 1.2f) { if (stuckSince < 0f) stuckSince = Time.time; }
+            else stuckSince = -1f;
+            if (stuckSince > 0f && Time.time - stuckSince > 3f)
+            {
+                stuckSince = -1f;
+                if (timed) yield return TimedBall(); else yield return Oval(cx, 4.7f);
+            }
+            yield return null;
+        }
+    }
+
+    // ١٨ الوادي: جسور قصيرة بين أعمدة الحجر، ولو خطفها الطير نرسمها ورا
+    IEnumerator Canyon()
+    {
+        foreach (Vector4 g in Gaps())
+        {
+            while (g.x - R.x > 2.2f) yield return null;
+            while (R.x < g.z + 0.2f && Gm.IsPlaying)
+            {
+                if (!Gm.Rowaida.Held && !RowaidaController.BridgeCovers(g.x, g.z, (g.y + g.w) * 0.5f + 0.15f))
+                    yield return Draw(P(Mathf.Max(g.x - 0.3f, R.x + 0.8f), g.y + 0.15f), P(g.z + 0.4f, g.w + 0.15f));
+                yield return null;
+            }
+        }
+    }
+
+    // ١٩ اليراعات: جسور، وخطوط تلمس اليراعات اللي فوق
+    IEnumerator Fireflies()
+    {
+        StartCoroutine(Generic());
+        yield return Hints(3f);
+    }
+
+    // ٢٠ الممحاة الكبيرة: جسر، نمسح الوحش، أحمر ينطط فوق الجدار، جسر نازل، وخطوط فوق الأرض اللي تختفي
+    IEnumerator EraserChase()
+    {
+        // الوحش ياكل الجسور: نمسحه أول
+        while (R.x < -3f) yield return null;
+        yield return EraseMonstersNear(-10f, 20f);
+        StartCoroutine(EraseAhead());
+        // الممحاة تمسح أي خط يبدأ وراها، فكل خط يبدأ بعد طرف الصفحة بشوي
+        Drawer.SelectColor(InkColor.Black);
+        while (R.x < 2f) yield return null;
+        yield return Draw(P(4.2f, 0.15f), P(7.45f, 0.15f));
+        // أحمر ينطط فوق الجدار
+        while (R.x < 12.6f) yield return null;
+        Drawer.SelectColor(InkColor.Red);
+        yield return Draw(P(15.4f, 0.18f), P(16.7f, 0.18f));
+        // جسر نازل من الجدار
+        while (R.x < 20.6f) yield return null;
+        Drawer.SelectColor(InkColor.Black);
+        yield return Draw(P(23.2f, 2.65f), P(26.75f, 0.15f));
+        var tiles = new List<Vector3>(L.vanishTiles);
+        tiles.Sort((a, b) => a.x.CompareTo(b.x));
+        foreach (Vector3 v in tiles)
+        {
+            while (v.x - R.x > v.z + 1.2f) yield return null;
+            Drawer.SelectColor(InkColor.Black);
+            yield return Draw(P(v.x + 0.1f, 0.14f), P(v.y + 0.7f, 0.14f));
+        }
+    }
+
+    static float MinX(List<Vector3> p)
+    {
+        float m = float.MaxValue;
+        foreach (Vector3 v in p) m = Mathf.Min(m, v.x);
+        return m;
+    }
+
+    // ٢٣ الأخطبوط: كورة للذراع تاكلها وتنام، وبعدين الجسر
+    IEnumerator Octopus()
+    {
+        var arms = new List<Tentacle>(FindObjectsByType<Tentacle>(FindObjectsSortMode.None));
+        var fromF = typeof(Tentacle).GetField("from", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var toF = typeof(Tentacle).GetField("to", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var stateF = typeof(Tentacle).GetField("state", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        arms.Sort((a, b) => ((float)fromF.GetValue(a)).CompareTo((float)fromF.GetValue(b)));
+        foreach (Tentacle arm in arms)
+        {
+            float from = (float)fromF.GetValue(arm), to = (float)toF.GetValue(arm);
+            while (from - R.x > 3.5f) yield return null;
+            while (stateF.GetValue(arm).ToString() != "Sleeping" && Gm.IsPlaying)
+            {
+                if (stateF.GetValue(arm).ToString() == "Hungry")
+                {
+                    yield return Oval((from + to) * 0.5f, 1.4f, 0.75f, 0.6f);
+                    yield return Wait(2.5f);
+                }
+                yield return null;
+            }
+            yield return Draw(P(from - 0.2f, 0.15f), P(to + 0.25f, 0.15f));
+            while (R.x < to + 0.3f && Gm.IsPlaying) yield return null;
+        }
+    }
+
+    // ٢٤ الدوامة: جسور مقوسة عالية فوق الدوامات
+    IEnumerator Whirlpools()
+    {
+        yield return Arc(3.8f, 12.2f, 2.3f, 0.1f, 1.5f);
+        yield return Arc(19.8f, 30.2f, 2.9f, 0.1f, 17.5f);
+    }
+
+    IEnumerator Arc(float x0, float x1, float h, float y, float triggerX)
+    {
+        while (R.x < triggerX) yield return null;
+        var pts = new List<Vector3>();
+        for (int i = 0; i <= 14; i++)
+        {
+            float t = i / 14f;
+            pts.Add(P(Mathf.Lerp(x0, x1, t), y + 0.05f + h * Mathf.Sin(Mathf.PI * t)));
+        }
+        yield return DrawPath(pts, 14f);
+    }
+
+    // ٢٥ المنارة: قارب جنب كل صخرة
+    IEnumerator Lighthouse()
+    {
+        float[] edges = { 4f, 13.9f, 24.9f, 35.9f };
+        foreach (float edge in edges)
+        {
+            while (edge - R.x > 2.5f) yield return null;
+            float tries = 0;
+            while (R.x < edge + 2.5f && Gm.IsPlaying && tries < 4)
+            {
+                bool boatNear = false;
+                foreach (SeaBoat b in FindObjectsByType<SeaBoat>(FindObjectsSortMode.None))
+                    if (Mathf.Abs(b.transform.position.x - (edge + 1.4f)) < 3f) boatNear = true;
+                if (!boatNear) { tries++; yield return Oval(edge + 1.45f, 0.4f); yield return Wait(1.5f); }
+                yield return null;
+            }
+            while (R.x < edge + 4f && Gm.IsPlaying) yield return null;
+        }
+    }
+
+    // أي سرطان (أو عقرب) قريب قدامها: خط يلمسه يقلبه على ظهره
+    IEnumerator CrabFlipper()
+    {
+        var stateF = typeof(Crab).GetField("state", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        while (Gm.IsPlaying)
+        {
+            foreach (Crab c in FindObjectsByType<Crab>(FindObjectsSortMode.None))
+            {
+                if (stateF.GetValue(c).ToString() == "Flipped") continue;
+                Vector3 p = c.transform.position;
+                float dx = p.x - R.x;
+                if (dx > 0.9f && dx < 5.5f && Mathf.Abs(p.y - R.y) < 2.5f)
+                {
+                    yield return Drawer.DrawAnimated(new List<Vector3> { P(p.x - 0.2f, p.y + 0.5f), P(p.x + 0.6f, p.y + 0.1f) }, 14f);
+                    yield return Wait(0.4f);
+                    break;
+                }
+            }
+            yield return null;
+        }
+    }
+
+    // ٢١ المد والجزر
+    IEnumerator Tide()
+    {
+        yield return Hints(3f);
+        // تل فوق كل سلطعون: رويدا تطلع عليه وتعدي من فوقه (فكرة رويدا)
+        yield return Hill(31.2f, 0.95f, 37.9f, 0.95f, 2.5f, 27.5f);
+        yield return Hill(38.3f, 0.95f, 43.4f, 0.95f, 2.6f, 34f);
+    }
+
+    // خط على شكل تل من (x0,y0) لـ (x1,y1) وأعلى نقطة فيه بارتفاع h
+    IEnumerator Hill(float x0, float y0, float x1, float y1, float h, float triggerX)
+    {
+        while (R.x < triggerX) yield return null;
+        var pts = new List<Vector3>();
+        for (int i = 0; i <= 12; i++)
+        {
+            float t = i / 12f;
+            pts.Add(P(Mathf.Lerp(x0, x1, t), Mathf.Lerp(y0, y1, t) + (h - Mathf.Lerp(y0, y1, 0.5f)) * Mathf.Sin(Mathf.PI * t)));
+        }
+        yield return DrawPath(pts, 14f);
+    }
+
+    // ١٣ زيزو: نمسح رجال الثلج، ننط على ألواح الجليد، ونرسم الزلاجة
+    IEnumerator Snow()
+    {
+        StartCoroutine(SnowmenEraser());
+        foreach (float x in new[] { 3.5f, 7.9f, 12.3f, 16.7f, 21.1f })
+            yield return JumpAt(x);
+        // الزلاجة: على الخط المنقط لما توقف عند المحطة
+        while (R.x < 31f) yield return null;
+        var paths = HintPaths(out var colors);
+        yield return DrawPath(paths[paths.Count - 1]);
+    }
+
+    IEnumerator SnowmenEraser()
+    {
+        while (Gm.IsPlaying)
+        {
+            foreach (ScribbleMonster m in FindObjectsByType<ScribbleMonster>(FindObjectsSortMode.None))
+            {
+                float dx = m.transform.position.x - R.x;
+                if (dx > -1f && dx < 9f) { yield return Scribble(m); break; }
+            }
+            yield return null;
+        }
+    }
+
+    // ١٤ الفضاء: مظلة صغيرة فوق كل نيزك جاي، سقف تحت الثقب الأسود، ونمسح الفضائيين
+    IEnumerator Space()
+    {
+        StartCoroutine(MeteorShields());
+        StartCoroutine(Generic());
+        var paths = HintPaths(out var colors);
+        yield return DrawHint(paths[0], colors[0], 3f);
+    }
+
+    IEnumerator MeteorShields()
+    {
+        var seen = new HashSet<Meteor>();
+        while (Gm.IsPlaying)
+        {
+            foreach (Meteor m in FindObjectsByType<Meteor>(FindObjectsSortMode.None))
+            {
+                if (!seen.Add(m)) continue;
+                // النيزك يطيح من فوق يمين بخط مايل (5 يمين، 13 فوق)
+                Vector3 target = m.transform.position - new Vector3(5f, 13f, 0f);
+                float h = 2.1f;
+                float cx = target.x + h * 5f / 13f;
+                // ننتظر لين يخلص أي رسم ثاني بسرعة
+                while (Drawer.AutoDrawing) yield return null;
+                if (m == null) continue;
+                yield return Drawer.DrawAnimated(new List<Vector3> { P(cx - 0.75f, target.y + h), P(cx + 0.75f, target.y + h) }, 30f);
+            }
+            yield return null;
+        }
+    }
+
+    // نرسم كل خطوط التلميح بالترتيب
+    IEnumerator Hints(float lead = 2.5f)
+    {
+        var paths = HintPaths(out var colors);
+        var order = new List<int>();
+        for (int i = 0; i < paths.Count; i++) order.Add(i);
+        order.Sort((a, b) => MinX(paths[a]).CompareTo(MinX(paths[b])));
+        foreach (int i in order)
+            yield return DrawHint(paths[i], colors[i], lead);
+    }
+
+    // ٩ الأرض الطائرة: جسر من قدام رويدا لمكان الأرضية الجاية لما توصلها
+    IEnumerator Floaters()
+    {
+        var floaters = new List<FloatingPlatform>(FindObjectsByType<FloatingPlatform>(FindObjectsSortMode.None));
+        var specs = new List<FloaterSpec>(L.floaters);
+        specs.Sort((a, b) => a.centerX.CompareTo(b.centerX));
+        var clockField = typeof(FloatingPlatform).GetField("clock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        float clock = floaters.Count > 0 ? (float)clockField.GetValue(floaters[0]) : 0f;
+        float clockStart = Time.time - clock;
+
+        float supportRight = 4f;   // آخر الصفحة الأولى
+        for (int i = 0; i <= specs.Count; i++)
+        {
+            // نستنى لين تقرب رويدا من آخر الأرضية اللي هي عليها
+            while (true)
+            {
+                if (i > 0)
+                {
+                    FloaterSpec cur = specs[i - 1];
+                    float t = Time.time - clockStart;
+                    supportRight = cur.centerX + cur.amplitude * Mathf.Sin(t * Mathf.PI * 2f / cur.period + cur.phase) + cur.width * 0.5f;
+                }
+                if (supportRight - R.x < 1.4f) break;
+                yield return null;
+            }
+            float startX = R.x + 0.7f;
+            float targetLeft;
+            if (i < specs.Count)
+            {
+                FloaterSpec next = specs[i];
+                // متى توصل رويدا تقريبًا
+                float t = Time.time - clockStart;
+                float dist = next.centerX - next.width * 0.5f - R.x;
+                float arrive = t + Mathf.Max(0.5f, dist / 2.8f);
+                float nx = next.centerX + next.amplitude * Mathf.Sin(arrive * Mathf.PI * 2f / next.period + next.phase);
+                targetLeft = nx - next.width * 0.5f + 0.9f;
+            }
+            else targetLeft = 30.6f;
+            yield return Draw(P(startX, 0.15f), P(targetLeft, 0.15f));
+            // نستنى لين تعدي الخط
+            while (R.x < targetLeft - 0.2f && Gm.IsPlaying) yield return null;
+        }
+    }
+
+    // ١٠ الصفحة المقلوبة: جسور مقلوبة + طرق فوق البروزات
+    IEnumerator UpsideDown()
+    {
+        StartCoroutine(EraseAhead());
+        // الحفرة الأولى 4 → 7
+        yield return BridgeGap(new Vector4(4f, 0f, 7f, 0f));
+        // البروز الأول 9.8 → 10.8 (نازل لين -0.9)
+        while (R.x < 7.3f) yield return null;
+        yield return Draw(P(8.1f, -0.15f), P(9.7f, -1.1f), P(11.2f, -1.1f));
+        // الحفر الباقية
+        yield return BridgeGap(new Vector4(14f, 0f, 17f, 0.8f));
+        yield return BridgeGap(new Vector4(24f, 0.8f, 27f, -0.6f));
+        yield return BridgeGap(new Vector4(32f, -0.6f, 35.5f, 0f));
+        // البروز الثاني 38.5 → 39.5
+        while (R.x < 36.2f) yield return null;
+        yield return Draw(P(36.9f, -0.15f), P(38.4f, -1.0f), P(39.9f, -1.0f));
+    }
+
+    // نمسح أي وحش قريب قدامها طول المرحلة
+    IEnumerator EraseAhead(float range = 5.5f)
+    {
+        while (Gm.IsPlaying)
+        {
+            foreach (ScribbleMonster m in FindObjectsByType<ScribbleMonster>(FindObjectsSortMode.None))
+            {
+                float dx = m.transform.position.x - R.x;
+                if (dx > -0.5f && dx < range && !Drawer.AutoDrawing) { yield return Scribble(m); break; }
+            }
+            yield return null;
+        }
+    }
+
+    // ١١ الحبر المنسكب: سلم للصفحة العالية، وقارب بيضاوي في الحوض
+    IEnumerator SpilledInk()
+    {
+        while (R.x < 0.3f) yield return null;
+        yield return Draw(P(2.7f, 0.2f), P(6.4f, 1.5f));
+        // القارب
+        var pts = new List<Vector3>();
+        Vector3 c = P(13.5f, -1.2f);
+        for (int i = 0; i <= 22; i++)
+        {
+            float a = Mathf.PI * 2f * i / 22f + Mathf.PI;
+            pts.Add(c + new Vector3(Mathf.Cos(a) * 2f, Mathf.Sin(a) * 0.6f, 0f));
+        }
+        pts.Add(pts[1]);
+        yield return DrawPath(pts, 12f);
+    }
+
+    // ١٢ الصفحة المتلاشية: خط فوق كل قطعة تختفي قبل ما تختفي
+    IEnumerator Vanishing()
+    {
+        StartCoroutine(Generic());   // الحفر العادية بين الصفحات
+        var tiles = new List<Vector3>(L.vanishTiles);
+        tiles.Sort((a, b) => a.x.CompareTo(b.x));
+        foreach (Vector3 v in tiles)
+        {
+            while (v.x - R.x > v.z + 1.2f) yield return null;
+            yield return Draw(P(v.x - 0.7f, 0.14f), P(v.y + 0.7f, 0.14f));
+        }
+    }
+}

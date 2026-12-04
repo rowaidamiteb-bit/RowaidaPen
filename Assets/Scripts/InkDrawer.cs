@@ -31,6 +31,7 @@ public class InkDrawer : MonoBehaviour
         // الماوس بالكمبيوتر، أو الإصبع بالجوال (الاثنين "مؤشر")
         Pointer pointer = Pointer.current;
         if (Game == null || pointer == null) return;
+        if (AutoDrawing) return;   // الرسم الآلي (فيديو اللعب) شغال
 
         if (!Game.IsPlaying)
         {
@@ -102,9 +103,39 @@ public class InkDrawer : MonoBehaviour
         }
     }
 
+    // رسم آلي بالتدريج مثل الإصبع (لفيديو اللعب): يمشي على النقاط بسرعة speed متر بالثانية
+    public bool AutoDrawing { get; private set; }
+
+    public System.Collections.IEnumerator DrawAnimated(List<Vector3> path, float speed = 10f)
+    {
+        if (Game == null || path.Count < 2) yield break;
+        CancelStroke();
+        AutoDrawing = true;
+        BeginStrokeAt(path[0]);
+        if (!drawing) { AutoDrawing = false; yield break; }
+        Vector3 pos = path[0];
+        for (int i = 1; i < path.Count && drawing; i++)
+        {
+            while (drawing && Game.IsPlaying)
+            {
+                pos = Vector3.MoveTowards(pos, path[i], speed * Time.deltaTime);
+                ExtendTo(pos);
+                if ((pos - path[i]).sqrMagnitude < 1e-6f) break;
+                yield return null;
+            }
+        }
+        if (drawing)
+        {
+            RebuildMesh();
+            FinishStroke();
+        }
+        AutoDrawing = false;
+    }
+
     public void CancelStroke()
     {
         drawing = false;
+        AutoDrawing = false;
         erasing = false;
         if (stroke != null) Destroy(stroke);
         stroke = null;
