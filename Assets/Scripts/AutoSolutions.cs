@@ -37,6 +37,11 @@ public partial class AutoSolver
             case 33: return Gears();
             case 34: return Alarms();
             case 35: return DayNightSolve();
+            case 36: return Piano();
+            case 37: return Drums();
+            case 38: return Notes();
+            case 39: return Strings();
+            case 40: return Concert();
             default: return null;   // الحل العام
         }
     }
@@ -559,6 +564,97 @@ public partial class AutoSolver
                 yield return Wait(0.8f);
             }
             yield return null;
+        }
+    }
+
+    // ٣٦ البيانو: كور على المفاتيح بترتيب ألوان النوتة
+    IEnumerator Piano()
+    {
+        StartCoroutine(Generic());
+        var all = new List<PianoPuzzle>(FindObjectsByType<PianoPuzzle>(FindObjectsSortMode.None));
+        all.Sort((a, b) => ((PianoSpec)Get(a, "spec")).gateX.CompareTo(((PianoSpec)Get(b, "spec")).gateX));
+        foreach (PianoPuzzle p in all)
+        {
+            var spec = (PianoSpec)Get(p, "spec");
+            var keys = (List<Transform>)Get(p, "keys");
+            while (spec.gateX - R.x > 5f) yield return null;
+            int tries = 0;
+            while ((float)Get(p, "openT") < 0f && tries++ < 2 && Gm.IsPlaying)
+            {
+                foreach (int k in spec.song)
+                {
+                    yield return Circle(P(keys[k].position.x, keys[k].position.y + 0.7f), 0.45f, 16);
+                    yield return Wait(0.45f);
+                }
+                yield return WaitUntil(() => (float)Get(p, "openT") >= 0f, 2f);
+            }
+            while (R.x < spec.gateX + 0.5f && Gm.IsPlaying) yield return null;
+        }
+    }
+
+    // ٣٧ الطبول: دايرة بقاع كل حفرة تصير طبل
+    IEnumerator Drums()
+    {
+        foreach (Vector3 d in L.drumPits)
+        {
+            while (R.x < d.x + 0.3f) yield return null;
+            yield return Oval((d.x + d.y) * 0.5f + 0.4f, d.z + 1.3f);
+            while (R.x < d.y + 0.5f && Gm.IsPlaying) yield return null;
+        }
+    }
+
+    // ٣٨ النوتات: طريق مثل التلال يمر بالنوتات (ويبعد عن النوتات الزعلانة)
+    IEnumerator Notes()
+    {
+        yield return Path(0.4f, P(4f, 0.15f), P(8f, 2.3f), P(12f, 0.15f));
+        yield return Path(16.3f, P(18.8f, 0.15f), P(22.5f, 2.3f), P(25.5f, 3.4f), P(28.5f, 2.6f), P(32.3f, 0.15f));
+        yield return Path(35.3f, P(37.6f, 0.15f), P(42.5f, 3.1f), P(45.2f, 3.3f), P(48f, 2.1f), P(51.4f, 0.15f));
+    }
+
+    // خط ناعم يمر بالنقاط (منحنى) لما توصل رويدا لـ triggerX
+    IEnumerator Path(float triggerX, params Vector3[] knots)
+    {
+        while (R.x < triggerX) yield return null;
+        var pts = new List<Vector3>();
+        for (int i = 0; i < knots.Length - 1; i++)
+            for (int k = 0; k < 8; k++)
+            {
+                float t = k / 8f, s = (1f - Mathf.Cos(Mathf.PI * t)) * 0.5f;
+                pts.Add(P(Mathf.Lerp(knots[i].x, knots[i + 1].x, t), Mathf.Lerp(knots[i].y, knots[i + 1].y, s)));
+            }
+        pts.Add(knots[knots.Length - 1]);
+        yield return DrawPath(pts, 14f);
+    }
+
+    // ٣٩ الأوتار: خط صغير يلمس الوتر يسكته (ونعيده لو رجع يهتز قبل ما تعدي)
+    IEnumerator Strings()
+    {
+        var all = new List<StringBridge>(FindObjectsByType<StringBridge>(FindObjectsSortMode.None));
+        // كل الأوتار القريبة مع بعض (رويدا ممكن تستنى على وتر قبل الوتر اللي بعده)
+        while (Gm.IsPlaying)
+        {
+            foreach (StringBridge s in all)
+            {
+                float from = (float)Get(s, "from"), to = (float)Get(s, "to");
+                if (from - R.x < 2.2f && R.x < to + 0.2f && !(bool)Get(s, "Muted"))
+                {
+                    yield return Draw(P((from + to) * 0.5f, 1.4f), P((from + to) * 0.5f, 0.4f));
+                    break;
+                }
+            }
+            yield return null;
+        }
+    }
+
+    // ٤٠ اللحن الأخير: نوتات (دواير صغيرة) بأماكنها المنقطة على كل سطر
+    IEnumerator Concert()
+    {
+        foreach (StaffSpec st in L.staffs)
+        {
+            while (st.from - R.x > 4f) yield return null;
+            foreach (Vector2 n in st.notes)
+                yield return Circle(P(n.x, st.top + n.y * 0.24f), 0.42f, 16);
+            while (R.x < st.to + 0.3f && Gm.IsPlaying) yield return null;
         }
     }
 
