@@ -66,7 +66,7 @@ public static class AutoPlayTest
             if (!req.StartsWith("solve")) return;
             File.Delete(RequestFile);
             if (File.Exists(StatusFile)) File.Delete(StatusFile);
-            if (Directory.Exists(ShotDir)) Directory.Delete(ShotDir, true);
+            if (Directory.Exists(ShotDir)) foreach (string f in Directory.GetFiles(ShotDir)) { try { File.Delete(f); } catch { } }
             SessionState.SetString("AutoPlayTest.Req", req);
             SessionState.SetBool(PendingKey, true);
             Lang.English = true;

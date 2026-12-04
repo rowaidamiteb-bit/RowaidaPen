@@ -27,6 +27,11 @@ public partial class AutoSolver
             case 23: return Octopus();
             case 24: return Whirlpools();
             case 25: return Lighthouse();
+            case 26: return Rulers();
+            case 27: return CrayonBox();
+            case 28: return Calculator();
+            case 29: return Scissors();
+            case 30: return PencilCase();
             default: return null;   // الحل العام
         }
     }
@@ -299,6 +304,154 @@ public partial class AutoSolver
             pts.Add(P(Mathf.Lerp(x0, x1, t), Mathf.Lerp(y0, y1, t) + (h - Mathf.Lerp(y0, y1, 0.5f)) * Mathf.Sin(Mathf.PI * t)));
         }
         yield return DrawPath(pts, 14f);
+    }
+
+    static object Get(object o, string field) =>
+        o.GetType().GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)?.GetValue(o)
+        ?? o.GetType().GetProperty(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)?.GetValue(o);
+
+    // الأقلام والجذوع اللي تتدحرج: ننط فوقها
+    IEnumerator HazardJumper()
+    {
+        while (Gm.IsPlaying)
+        {
+            foreach (TimedHazard h in FindObjectsByType<TimedHazard>(FindObjectsSortMode.None))
+            {
+                var spec = (HazardSpec)Get(h, "spec");
+                if (spec.kind != "pencil" && spec.kind != "rollinglog") continue;
+                if (!(bool)Get(h, "On")) continue;
+                float gap = ((Transform)Get(h, "model")).position.x - R.x;
+                if (gap > 0.5f && gap < 1.6f && Mathf.Abs(R.y - spec.y) < 1.6f) Gm.Rowaida.Jump(true);
+            }
+            yield return null;
+        }
+    }
+
+    // ٢٦ المسطرة: كورة كبيرة على طرف المسطرة اليمين
+    IEnumerator Rulers()
+    {
+        var rulers = new List<Vector4>(L.rulers);
+        foreach (Vector4 r in rulers)
+        {
+            while (r.x - R.x > 4.5f) yield return null;
+            RulerSeesaw saw = null;
+            foreach (RulerSeesaw s in FindObjectsByType<RulerSeesaw>(FindObjectsSortMode.None))
+                if (Mathf.Abs((float)Get(s, "pivotX") - r.z) < 0.1f) saw = s;
+            float cx = r.y - 1.6f;
+            float y = (cx - r.z) * Mathf.Tan(28f * Mathf.Deg2Rad) + 1.9f;
+            int tries = 0;
+            while ((float)Get(saw, "angle") > 2f && tries++ < 3 && Gm.IsPlaying)
+            {
+                yield return Oval(cx, y);
+                yield return WaitUntil(() => (float)Get(saw, "angle") < 2f, 3f);
+            }
+            while (R.x < r.y + 0.3f && Gm.IsPlaying) yield return null;
+        }
+    }
+
+    // ٢٧ صندوق الألوان: خط بلون كل باب، وجسور بين الصفحات
+    IEnumerator CrayonBox()
+    {
+        var gaps = Gaps();
+        var gates = new List<Vector3>(L.colorGates);
+        int gi = 0;
+        foreach (Vector3 gate in gates)
+        {
+            while (gi < gaps.Count && gaps[gi].x < gate.x)
+            {
+                yield return BridgeGap(gaps[gi]);
+                gi++;
+            }
+            while (gate.x - R.x > 3f) yield return null;
+            if (gate.z > 0f)
+            {
+                // الباب البنفسجي: نص أحمر ونص أزرق على نفس الباب
+                yield return GateLine(gate.x - 0.45f, (int)gate.y, 0.7f, 1.6f);
+                yield return GateLine(gate.x - 0.45f, (int)gate.z, 1.8f, 2.7f);
+            }
+            else yield return GateLine(gate.x - 0.45f, (int)gate.y);
+        }
+        for (; gi < gaps.Count; gi++) yield return BridgeGap(gaps[gi]);
+    }
+
+    IEnumerator GateLine(float x, int color, float y0 = 0.8f, float y1 = 2.6f)
+    {
+        Drawer.SelectColor(color == 1 ? InkColor.Red : color == 2 ? InkColor.Blue : InkColor.Green);
+        yield return Draw(P(x, y0), P(x, y1));
+        Drawer.SelectColor(InkColor.Black);
+    }
+
+    // ٢٨ الآلة الحاسبة: كور على الأزرار اللي مجموعها رقم الشاشة
+    IEnumerator Calculator()
+    {
+        StartCoroutine(Generic());
+        var puzzles = new List<CalcPuzzle>(FindObjectsByType<CalcPuzzle>(FindObjectsSortMode.None));
+        puzzles.Sort((a, b) => ((CalcSpec)Get(a, "spec")).gateX.CompareTo(((CalcSpec)Get(b, "spec")).gateX));
+        foreach (CalcPuzzle c in puzzles)
+        {
+            var spec = (CalcSpec)Get(c, "spec");
+            var caps = (List<Transform>)Get(c, "keyCaps");
+            while (spec.gateX - R.x > 5f) yield return null;
+            // نختار زرين مجموعهم الرقم
+            int a = -1, b = -1;
+            for (int i = 0; i < spec.keys.Length && a < 0; i++)
+                for (int j = i + 1; j < spec.keys.Length; j++)
+                    if (spec.keys[i] + spec.keys[j] == spec.target) { a = i; b = j; break; }
+            foreach (int k in new[] { a, b })
+            {
+                // نتوقع مكان الزر لما يخلص الرسم (لو اللوحة تتحرك)
+                float lead = 0.25f;
+                float kx = caps[k].position.x;
+                if (spec.move > 0f) kx += (Mathf.Sin((Time.time + lead) * 0.7f) - Mathf.Sin(Time.time * 0.7f)) * spec.move;
+                yield return Circle(P(kx, caps[k].position.y + 0.62f), 0.45f, 16);
+                yield return Wait(0.5f);
+            }
+            while (R.x < spec.gateX + 0.5f && Gm.IsPlaying) yield return null;
+        }
+    }
+
+    // ٢٩ المقص: كورة بين الشفرات، وبعدين الجسر
+    IEnumerator Scissors()
+    {
+        var all = new List<GiantScissors>(FindObjectsByType<GiantScissors>(FindObjectsSortMode.None));
+        all.Sort((a, b) => ((float)Get(a, "from")).CompareTo((float)Get(b, "from")));
+        foreach (GiantScissors s in all)
+        {
+            float from = (float)Get(s, "from"), to = (float)Get(s, "to");
+            while (from - R.x > 3.5f) yield return null;
+            int tries = 0;
+            while ((float)Get(s, "jamAngle") < 0f && tries++ < 3 && Gm.IsPlaying)
+            {
+                yield return Oval((from + to) * 0.5f, 1.6f);
+                yield return WaitUntil(() => (float)Get(s, "jamAngle") >= 0f, 2.5f);
+            }
+            yield return Draw(P(from - 0.2f, 0.15f), P(to + 0.25f, 0.15f));
+            while (R.x < to + 0.3f && Gm.IsPlaying) yield return null;
+        }
+    }
+
+    // ٣٠ المقلمة: نسكر السحاب، خط فوق الصمغ، البراية ناكلها خط وبعدين الجسر
+    IEnumerator PencilCase()
+    {
+        yield return DrawHint(new List<Vector3> { P(5.3f, 0.3f), P(10.8f, 0.3f) }, Color.black, 2.5f);
+        yield return GlueLine(14f, 17f);
+        // البراية
+        Sharpener sh = FindAnyObjectByType<Sharpener>();
+        while (20f - R.x > 3.5f) yield return null;
+        while (!(bool)Get(sh, "IsBusy") && Gm.IsPlaying)
+        {
+            if (Get(sh, "eating") == null) yield return Draw(P(20.5f, 0.6f), P(22.5f, 0.6f));
+            yield return WaitUntil(() => (bool)Get(sh, "IsBusy"), 3f);
+        }
+        yield return Draw(P(19.8f, 0.15f), P(25.25f, 0.15f));
+        yield return GlueLine(29.5f, 32.5f);
+        yield return DrawHint(new List<Vector3> { P(40.3f, 0.3f), P(46.3f, 0.3f) }, Color.black, 2.5f);
+    }
+
+    IEnumerator GlueLine(float from, float to)
+    {
+        while (from - R.x > 2f) yield return null;
+        yield return Draw(P(from - 0.4f, 0.17f), P(to + 0.4f, 0.17f));
     }
 
     // ١٣ زيزو: نمسح رجال الثلج، ننط على ألواح الجليد، ونرسم الزلاجة

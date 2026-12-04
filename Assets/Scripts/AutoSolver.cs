@@ -51,6 +51,7 @@ public partial class AutoSolver : MonoBehaviour
     IEnumerator Run(int index)
     {
         yield return null;
+        if (L.hazards.Exists(h => h.kind == "pencil" || h.kind == "rollinglog")) StartCoroutine(HazardJumper());
         IEnumerator solution = Solution(index) ?? Generic();
         yield return solution;
     }
