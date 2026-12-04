@@ -165,6 +165,16 @@ public partial class AutoSolver : MonoBehaviour
         float end = g.z + extra + Mathf.Max(0f, -wind) * 1.6f;
         float up = L.flipped ? -0.15f : 0.15f;
         yield return Draw(P(start, g.y + up), P(end, g.w + up));
+        // لو وحش أكل الجسر قبل ما تعدي رويدا: نمسحه ونرسم الجسر مرة ثانية
+        while (L.Scribbly && R.x < g.x - 0.3f && Gm.IsPlaying)
+        {
+            if (!RowaidaController.BridgeCovers(g.x, g.z, (g.y + g.w) * 0.5f + up))
+            {
+                yield return EraseMonstersNear(g.x - 5f, g.z + 5f);
+                yield return Draw(P(Mathf.Max(g.x - 0.35f, R.x + 0.8f), g.y + up), P(g.z + extra, g.w + up));
+            }
+            yield return null;
+        }
     }
 
     // خطوط التلميح المنقطة: نجمع المتصلة في خط واحد مرتبة من اليسار
@@ -214,12 +224,6 @@ public partial class AutoSolver : MonoBehaviour
         {
             if (R.x > g.z) continue;
             float lead = L.Rain ? 1.3f : 2.4f;
-            // الوحوش اللي جنب الحفرة نمسحها بدري (قبل ما توصل رويدا)
-            if (L.Scribbly)
-            {
-                while (g.x - R.x > 8f) yield return null;
-                yield return EraseMonstersNear(g.x - 5f, g.z + 5f);
-            }
             // الوحوش اللي قبل الحفرة
             while (g.x - R.x > lead)
             {
@@ -227,6 +231,9 @@ public partial class AutoSolver : MonoBehaviour
                 {
                     float dx = m.transform.position.x - R.x;
                     if (dx > -0.5f && dx < 6f && m.transform.position.y > -3f) { yield return Scribble(m); break; }
+                    // والوحوش اللي جنب الحفرة نمسحها بدري (قبل ما توصل رويدا)
+                    float mx = m.transform.position.x;
+                    if (g.x - R.x < 8f && mx > g.x - 5f && mx < g.z + 5f && m.transform.position.y > -3f) { yield return Scribble(m); break; }
                 }
                 yield return null;
             }

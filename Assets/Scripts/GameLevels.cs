@@ -576,6 +576,7 @@ public class Breakout : MonoBehaviour
 public class CommandLift : MonoBehaviour
 {
     float platX, top, upH, rightD, moveT = -1f;
+    Vector3 lastPlat;
     int ix, iy;
     Vector3 from, to;
     Transform plat;
@@ -651,7 +652,8 @@ public class CommandLift : MonoBehaviour
             LevelSfx.Play("type", 0.6f);
         }
         Refresh();
-        bool on = r != null && Mathf.Abs(r.transform.position.x - plat.position.x) < 0.8f && r.transform.position.y > plat.position.y && r.transform.position.y - plat.position.y < 1.6f;
+        // لازم تكون واقفة فعلًا وسط المنصة (مو على طرفها) عشان ترتفع معها
+        bool on = r != null && Mathf.Abs(r.transform.position.x - plat.position.x) < 0.45f && r.transform.position.y > plat.position.y && r.transform.position.y - plat.position.y < 1.6f;
         float vx = 0f;
         if (moveT >= 0f)
         {
@@ -685,6 +687,17 @@ public class CommandLift : MonoBehaviour
         if (wait && !prompted) { prompted = true; gm.UI.ShowMessage("", 3.8f, "لنبرمج المنصة! نرسم سهمًا على الشاشة: للأعلى ترتفع، ولليمين تتحرك"); }
         HoldHelper.Hold(ref holding, wait);
         if (holding && r != null) r.CarryX = vx;
+        // رويدا تتحرك مع المنصة بالضبط وهي فوقها (عشان ما تزحلق منها لما تمشي بسرعة)
+        if (plat != null)
+        {
+            Vector3 now = plat.position;
+            if (holding && r != null && moveT >= 0f && lastPlat != Vector3.zero)
+            {
+                var rrb = r.GetComponent<Rigidbody>();
+                rrb.position += new Vector3(now.x - lastPlat.x, Mathf.Max(0f, now.y - lastPlat.y), 0f);
+            }
+            lastPlat = now;
+        }
         if (!done) LabFeatures.Show(platX - 7f, platX + rightD + 0.8f, new Vector3(screen.xMin - 0.5f, top - 0.5f, 0f), new Vector3(platX + rightD + 1.6f, screen.yMax + 0.8f, 0f));
     }
 }

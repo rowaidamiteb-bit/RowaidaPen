@@ -16,7 +16,7 @@ public static class AutoPlayTest
 
     static int from, to, current;
     static float speed = 1f;
-    static bool shots, running;
+    static bool shots, running, cap, fine;
     static float levelStart, nextShot, wonAt = -1f, menuWait;
     static int startFalls;
 
@@ -44,10 +44,12 @@ public static class AutoPlayTest
         string[] r = p[1].Split('-');
         from = int.Parse(r[0]);
         to = r.Length > 1 ? int.Parse(r[1]) : from;
-        speed = 1f; shots = false;
+        speed = 1f; shots = false; cap = false; fine = false;
         for (int i = 2; i < p.Length; i++)
         {
             if (p[i] == "shots") shots = true;
+            if (p[i] == "cap") cap = true;
+            if (p[i] == "fine") fine = true;
             if (p[i].StartsWith("x")) float.TryParse(p[i].Substring(1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out speed);
         }
     }
@@ -100,6 +102,7 @@ public static class AutoPlayTest
             menu.HideAll();
             gm.LoadLevel(n - 1);
             Time.timeScale = speed;
+            if (cap) Time.captureFramerate = 30;
             levelStart = Time.time;
             nextShot = Time.time + 1f;
             wonAt = -1f;
@@ -116,7 +119,7 @@ public static class AutoPlayTest
         float t = Time.time - levelStart;
         if (shots && Time.time >= nextShot && gm.IsPlaying)
         {
-            nextShot = Time.time + 1.5f * speed;
+            nextShot = Time.time + (fine ? 0.4f : 1.5f) * speed;
             Shot(current, t);
         }
 

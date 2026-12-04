@@ -989,7 +989,9 @@ public partial class AutoSolver
     {
         Vector4 cl = L.commandLifts[0];
         Vector2 sc = new Vector2(cl.x - 3f, cl.y + 5f);
-        while (R.x < -3f) yield return null;
+        // نستنى لين توقف رويدا على المنصة، وبعدين نبرمجها
+        while (!(Gm.Rowaida.Held && Mathf.Abs(R.x - cl.x) < 0.6f)) yield return null;
+        yield return Wait(0.6f);
         yield return Draw(P(sc.x - 0.6f, sc.y - 0.6f), P(sc.x - 0.6f, sc.y + 0.6f));   // فوق
         yield return Wait(0.3f);
         yield return Draw(P(sc.x - 0.1f, sc.y), P(sc.x + 1.1f, sc.y));                // يمين

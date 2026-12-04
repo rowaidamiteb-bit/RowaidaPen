@@ -44,9 +44,13 @@ public static class VideoTour
             if (!req.StartsWith("video")) return;
             File.Delete(RequestFile);
             if (File.Exists(StatusFile)) File.Delete(StatusFile);
-            int count = 0;
-            if (req.Contains(":")) int.TryParse(req.Substring(req.IndexOf(':') + 1), out count);
+            int count = 0, from = 0;
+            string arg = req.Contains(":") ? req.Substring(req.IndexOf(':') + 1) : "";
+            // "video:5-7" = مراحل من 5 لين 7 بس (بدون الشعارات والقوائم) للتجربة
+            if (arg.Contains("-")) { int.TryParse(arg.Split('-')[0], out from); int.TryParse(arg.Split('-')[1], out count); }
+            else int.TryParse(arg, out count);
             SessionState.SetInt(LevelsKey, count);
+            SessionState.SetInt("VideoTour.From", from);
             SessionState.SetBool(PendingKey, true);
             Lang.English = true;
             if (EditorSceneManager.GetActiveScene().path != "Assets/Scenes/Game.unity")
@@ -156,6 +160,17 @@ public static class VideoTour
     static IEnumerator Tour(int levelCount)
     {
         yield return Wait(0.5f);
+        int fromLevel = SessionState.GetInt("VideoTour.From", 0);
+        if (fromLevel > 0)
+        {
+            SplashLogos.Skip = true;
+            yield return Wait(2f);
+            if (Gm.GetComponent<AutoSolver>() == null) Gm.gameObject.AddComponent<AutoSolver>();
+            for (int i = fromLevel - 1; i < levelCount; i++) yield return PlayLevel(i, i == Levels.All.Count - 1);
+            yield return Wait(2f);
+            Finish();
+            yield break;
+        }
         // الشعارات من أولها (عشان الفيديو يبدأ معها)
         var oldSplash = GameObject.Find("Splash Logos");
         if (oldSplash != null) Object.Destroy(oldSplash);
