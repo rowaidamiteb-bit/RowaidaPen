@@ -1303,10 +1303,19 @@ public partial class AutoSolver
                     float t = floaters.Count > 0 ? (float)clockField.GetValue(floaters[0]) : Time.time - clockStart;
                     supportRight = cur.centerX + cur.amplitude * Mathf.Sin(t * Mathf.PI * 2f / cur.period + cur.phase) + cur.width * 0.5f;
                 }
-                if (supportRight - R.x < 1.4f) break;
+                if (supportRight - R.x < 2.6f) break;
                 yield return null;
             }
-            float startX = R.x + 0.7f;
+            // طرف الأرضية اللي هي عليها لما توصل له (الأرضية تتحرك)، والخط يبدأ قبله بشوي
+            float edgeSoon = supportRight;
+            if (i > 0)
+            {
+                FloaterSpec cur = specs[i - 1];
+                float tNow = (float)clockField.GetValue(floaters[0]);
+                float tArr = tNow + Mathf.Max(0.3f, (supportRight - R.x) / 2.8f);
+                edgeSoon = Mathf.Min(supportRight, cur.centerX + cur.amplitude * Mathf.Sin(tArr * Mathf.PI * 2f / cur.period + cur.phase) + cur.width * 0.5f);
+            }
+            float startX = Mathf.Max(R.x + 1.2f, Mathf.Min(edgeSoon - 0.5f, R.x + 1.8f));
             float targetLeft;
             if (i < specs.Count)
             {
@@ -1314,12 +1323,12 @@ public partial class AutoSolver
                 // متى توصل رويدا تقريبًا
                 float t = floaters.Count > 0 ? (float)clockField.GetValue(floaters[0]) : Time.time - clockStart;
                 float dist = next.centerX - next.width * 0.5f - R.x;
-                float arrive = t + Mathf.Max(0.5f, dist / 2.8f);
+                float arrive = t + Mathf.Max(0.4f, dist / 3.6f);
                 float nx = next.centerX + next.amplitude * Mathf.Sin(arrive * Mathf.PI * 2f / next.period + next.phase);
-                targetLeft = nx - next.width * 0.5f + 0.9f;
+                targetLeft = nx - next.width * 0.5f + 1.2f;
             }
             else targetLeft = 30.6f;
-            yield return Draw(P(startX, 0.15f), P(targetLeft, 0.15f));
+            yield return DrawPath(new List<Vector3> { P(startX, 0.15f), P(targetLeft, 0.15f) }, 24f);
             // نستنى لين تعدي الخط
             while (R.x < targetLeft - 0.2f && Gm.IsPlaying) yield return null;
         }
